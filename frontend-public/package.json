@@ -8,6 +8,7 @@
     "watch": "ng build --watch --configuration development",
     "test:unit": "ng test",
     "test:cov": "ng test --coverage",
+    "test:e2e": "playwright test",
     "lint": "ng lint",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,html,scss,css}\"",
     "format:fix": "prettier --check \"src/**/*.{ts,tsx,html,scss,css}\" --write"

@@ -87,7 +87,7 @@ jobs:
 #          E2E_BASE_URL: https://${{ env.PREFIX }}.${{ env.DOMAIN }}/
 #          CI: "true"
 #        run: |
-#          npx playwright test --project="chromium" --reporter=html
+#          npm run test:e2e -- --project=chromium --reporter=html
 
 #      - uses: actions/upload-artifact@v7
 #        if: (! cancelled())
