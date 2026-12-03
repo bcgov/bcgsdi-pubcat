@@ -37,6 +37,26 @@ services:
       database:
         condition: service_healthy
 
+  seed:
+    build:
+      context: ./seed
+    command:
+      - psql
+      - -h
+      - database
+      - -U
+      - *POSTGRES_USER
+      - -d
+      - *POSTGRES_DATABASE
+      - -f
+      - /seed/sample-data.sql
+    environment:
+      <<: *postgres-vars
+      PGPASSWORD: *POSTGRES_PASSWORD
+    depends_on:
+      migrations:
+        condition: service_completed_successfully
+
   schemaspy:
     image: schemaspy/schemaspy:7.0.2
     profiles: ["schemaspy"]
