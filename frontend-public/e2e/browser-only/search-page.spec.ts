@@ -30,7 +30,6 @@ test.describe('Search page', () => {
       'Series',
       'NTS map',
       'Map scale',
-      'Publication key',
       'Issue ID',
     ];
 

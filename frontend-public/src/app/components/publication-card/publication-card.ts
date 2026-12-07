@@ -40,4 +40,9 @@ export class PublicationCard {
       p?.theme_keyword_5,
     ].filter((k) => !!k) as string[];
   });
+
+  otherLinks = computed<string[]>(() => {
+    const p = this.publication();
+    return [p?.other_link_1, p?.other_link_2, p?.other_link_3].filter((k) => !!k) as string[];
+  });
 }
