@@ -14,8 +14,18 @@ export default defineConfig({
 
   projects: [
     {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      name: 'browser-only',
+      testDir: './e2e/browser-only',
+      use: {
+        ...devices['Desktop Chrome'],
+      },
+    },
+    {
+      name: 'full-stack',
+      testDir: './e2e/full-stack',
+      use: {
+        ...devices['Desktop Chrome'],
+      },
     },
   ],
 });

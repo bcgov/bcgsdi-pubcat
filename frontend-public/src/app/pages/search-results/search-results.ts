@@ -121,14 +121,15 @@ export class SearchResults {
   }
 
   download() {
-    if (!this.searchParams() || this.isDownloading()) {
+    const searchParams = this.searchParams();
+
+    if (!searchParams || this.isDownloading()) {
       return;
     }
+
     this.isDownloading.set(true);
 
-    const downloadParams = this.searchParams();
-    delete downloadParams?.offset;
-    delete downloadParams?.limit;
+    const { offset, limit, ...downloadParams } = searchParams;
 
     this.publicationService
       .downloadPublications(downloadParams)
@@ -138,14 +139,7 @@ export class SearchResults {
       )
       .subscribe({
         next: (blob) => {
-          const url = URL.createObjectURL(blob);
-          const link = document.createElement('a');
-
-          link.href = url;
-          link.download = 'publication-search.xlsx';
-          link.click();
-
-          URL.revokeObjectURL(url);
+          this.downloadBlob(blob, 'publication-search.xlsx');
         },
         error: (error: any) => {
           if (error instanceof UserInputError) {
@@ -154,6 +148,22 @@ export class SearchResults {
           console.error('Failed to download publication search results', error);
         },
       });
+  }
+
+  private downloadBlob(blob: Blob, filename: string): void {
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    // Defer cleanup until after the browser has had an opportunity
+    // to process the download request.
+    setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
   /*
