@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { getResultsQueryFromUrl } from './helper/results-query';
+import { getResultsQueryFromUrl } from '../helper/results-query';
 
 test.describe('Search page', () => {
   test.beforeEach(async ({ page }) => {

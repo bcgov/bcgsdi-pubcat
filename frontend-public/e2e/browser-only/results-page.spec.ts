@@ -1,0 +1,315 @@
+import { expect, Page, test } from '@playwright/test';
+
+const PAGE_SIZE = 10;
+const PUBLICATION_COUNT = 25;
+
+const SEARCH_QUERY = {
+  filter: {
+    field: 'any',
+    operator: 'contains',
+    value: 'copper',
+  },
+};
+
+const publications = Array.from({ length: PUBLICATION_COUNT }, (_, index) => ({
+  publication_guid: `00000000-0000-0000-0000-${String(index + 1).padStart(12, '0')}`,
+  publication_key: String(index + 1),
+  publication_id: `AR-${2024}-${index + 1}`,
+  title: `Copper exploration assessment ${index + 1}`,
+  abstract: `Assessment report describing copper exploration work ${index + 1}.`,
+  issue_identification: `AR-${2024}-${index + 1}`,
+  originator: `Author ${index + 1}`,
+  series_name: 'Assessment Report',
+  publication_year: '2024',
+  place_keyword_1: null,
+  place_keyword_2: null,
+  place_keyword_3: null,
+  place_keyword_4: null,
+  place_keyword_5: null,
+  theme_keyword_1: null,
+  theme_keyword_2: null,
+  theme_keyword_3: null,
+  theme_keyword_4: null,
+  theme_keyword_5: null,
+  bcgs_link: null,
+  pdf_link: null,
+  zip_link: null,
+  thumbnail_link: null,
+  geometry: null,
+}));
+
+function resultsUrl(query = SEARCH_QUERY, view = 'table') {
+  return `/results?view=${view}&query=${encodeURIComponent(JSON.stringify(query))}`;
+}
+
+function getUrlQuery(page: Page) {
+  const url = new URL(page.url());
+  const query = url.searchParams.get('query');
+
+  return query ? JSON.parse(query) : undefined;
+}
+
+async function mockSearchApi(page: Page, total = PUBLICATION_COUNT) {
+  await page.route('**/publications/search', async (route) => {
+    const params = route.request().postDataJSON();
+
+    const offset = params.offset ?? 0;
+    const limit = params.limit ?? PAGE_SIZE;
+
+    const items = publications.slice(offset, Math.min(offset + limit, total));
+
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      json: {
+        items,
+        total,
+      },
+    });
+  });
+}
+
+function waitForSearchRequest(page: Page) {
+  return page.waitForRequest(
+    (request) => request.url().includes('/publications/search') && request.method() === 'POST',
+  );
+}
+
+// Common setup: register the API mock.
+// Individual tests control when and where the page is loaded.
+test.beforeEach(async ({ page }) => {
+  await mockSearchApi(page);
+});
+
+test.describe('Search results page', () => {
+  test('displays the results page in table view by default', async ({ page }) => {
+    await page.goto(resultsUrl());
+
+    await expect(page.getByRole('heading', { name: 'Search results' })).toBeVisible();
+
+    await expect(page.getByRole('button', { name: /Table view/i })).toBeVisible();
+
+    await expect(page.locator('pubcat-publications-table-view')).toBeVisible();
+
+    await expect(page.locator('pubcat-publications-abstract-view')).toHaveCount(0);
+  });
+
+  test('displays results in abstract view when requested in the URL', async ({ page }) => {
+    await page.goto(resultsUrl(SEARCH_QUERY, 'abstract'));
+
+    await expect(page.locator('pubcat-publications-abstract-view')).toBeVisible();
+
+    await expect(page.locator('pubcat-publications-table-view')).toHaveCount(0);
+  });
+
+  test('switches between table and abstract views while preserving the search criteria', async ({
+    page,
+  }) => {
+    await page.goto(resultsUrl());
+
+    await page.getByRole('button', { name: /Abstract View/i }).click();
+
+    await expect(page).toHaveURL(/view=abstract/);
+    await expect(page.locator('pubcat-publications-abstract-view')).toBeVisible();
+
+    expect(getUrlQuery(page).filter).toEqual(SEARCH_QUERY.filter);
+
+    await page.getByRole('button', { name: /Table view/i }).click();
+
+    await expect(page).toHaveURL(/view=table/);
+    await expect(page.locator('pubcat-publications-table-view')).toBeVisible();
+
+    expect(getUrlQuery(page).filter).toEqual(SEARCH_QUERY.filter);
+  });
+
+  test('submits the expected search parameters to the API', async ({ page }) => {
+    // Register the listener before navigating so the initial request is captured.
+    const requestPromise = waitForSearchRequest(page);
+
+    await page.goto(resultsUrl());
+
+    const request = await requestPromise;
+    const params = request.postDataJSON();
+
+    expect(params.filter).toEqual(SEARCH_QUERY.filter);
+    expect(params.offset).toBe(0);
+    expect(params.limit).toBe(PAGE_SIZE);
+  });
+
+  test('navigates to the search page when modifying the search', async ({ page }) => {
+    await page.goto(resultsUrl());
+
+    await page.getByRole('button', { name: /Modify search/i }).click();
+
+    await expect(page).toHaveURL(/\/search$/);
+  });
+
+  test('displays the download results button', async ({ page }) => {
+    await page.goto(resultsUrl());
+
+    await expect(page.getByRole('button', { name: /Download/i })).toBeVisible();
+  });
+
+  test('downloads search results as an Excel file', async ({ page }) => {
+    await page.route('**/publications/download', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        body: Buffer.from([80, 75, 3, 4]),
+      });
+    });
+
+    await page.goto(resultsUrl());
+
+    const downloadPromise = page.waitForEvent('download');
+
+    await page.getByRole('button', { name: /Download/i }).click();
+
+    const download = await downloadPromise;
+
+    expect(download.suggestedFilename()).toBe('publication-search.xlsx');
+  });
+
+  test('displays No matches when the search returns no results', async ({ page }) => {
+    // Replace the default mock with one that returns no results.
+    await page.unroute('**/publications/search');
+    await mockSearchApi(page, 0);
+
+    await page.goto(resultsUrl());
+
+    await expect(page.getByText('No matches')).toBeVisible();
+  });
+
+  test('displays No matches when the query parameter is missing', async ({ page }) => {
+    await page.goto('/results');
+
+    await expect(page.getByText('No matches')).toBeVisible();
+  });
+
+  test('displays No matches when the query parameter is malformed', async ({ page }) => {
+    await page.goto('/results?query=not-valid-json');
+
+    await expect(page.getByText('No matches')).toBeVisible();
+  });
+
+  test('displays the initial pagination range', async ({ page }) => {
+    await page.goto(resultsUrl());
+
+    await expect(page.locator('pubcat-paginator')).toContainText('1 – 10 of 25');
+  });
+
+  test('navigates to the next page of results', async ({ page }) => {
+    await page.goto(resultsUrl());
+
+    const requestPromise = waitForSearchRequest(page);
+
+    await page.locator('pubcat-paginator button').nth(1).click();
+
+    const request = await requestPromise;
+    const params = request.postDataJSON();
+
+    expect(params.offset).toBe(PAGE_SIZE);
+    expect(params.limit).toBe(PAGE_SIZE);
+
+    await expect(page).toHaveURL(/offset.*10|%22offset%22%3A10/);
+  });
+
+  test('navigates to the previous page of results', async ({ page }) => {
+    const query = {
+      ...SEARCH_QUERY,
+      offset: PAGE_SIZE,
+      limit: PAGE_SIZE,
+    };
+
+    await page.goto(resultsUrl(query));
+
+    const requestPromise = waitForSearchRequest(page);
+
+    await page.locator('pubcat-paginator button').first().click();
+
+    const request = await requestPromise;
+    const params = request.postDataJSON();
+
+    expect(params.offset).toBe(0);
+    expect(params.limit).toBe(PAGE_SIZE);
+  });
+
+  test('changes the page size', async ({ page }) => {
+    await page.goto(resultsUrl());
+
+    await page.locator('pubcat-paginator mat-select').click();
+    await page.getByRole('option', { name: '25' }).click();
+
+    await expect(page.locator('pubcat-paginator')).toContainText('1 – 25 of 25');
+  });
+
+  test('preserves the search criteria when navigating between pages', async ({ page }) => {
+    await page.goto(resultsUrl());
+
+    const requestPromise = waitForSearchRequest(page);
+
+    await page.locator('pubcat-paginator button').nth(1).click();
+
+    const request = await requestPromise;
+    const params = request.postDataJSON();
+
+    expect(params.filter).toEqual(SEARCH_QUERY.filter);
+    expect(params.offset).toBe(PAGE_SIZE);
+  });
+
+  test('returns to the search page when Back is clicked on the first page', async ({ page }) => {
+    await page.goto(resultsUrl());
+
+    await page.locator('pubcat-search-results button').first().click();
+
+    await expect(page).toHaveURL(/\/search$/);
+  });
+
+  test('returns to the previous results page when Back is clicked on a subsequent page', async ({
+    page,
+  }) => {
+    const query = {
+      ...SEARCH_QUERY,
+      offset: PAGE_SIZE,
+      limit: PAGE_SIZE,
+    };
+
+    await page.goto(resultsUrl(query));
+
+    const requestPromise = waitForSearchRequest(page);
+
+    await page.locator('pubcat-search-results button').first().click();
+
+    const request = await requestPromise;
+    const params = request.postDataJSON();
+
+    expect(params.offset).toBe(0);
+    expect(params.limit).toBe(PAGE_SIZE);
+  });
+
+  test('displays This page is empty when a subsequent page has no results', async ({ page }) => {
+    const query = {
+      ...SEARCH_QUERY,
+      offset: PAGE_SIZE,
+      limit: PAGE_SIZE,
+    };
+
+    // There are 10 total results, so the page starting at offset 10 is empty.
+    await page.unroute('**/publications/search');
+    await mockSearchApi(page, PAGE_SIZE);
+
+    await page.goto(resultsUrl(query));
+
+    await expect(page.getByText('This page is empty')).toBeVisible();
+  });
+
+  test('displays the publications returned by the API', async ({ page }) => {
+    await page.goto(resultsUrl());
+
+    const table = page.locator('pubcat-publications-table-view');
+
+    await expect(table).toContainText('Copper exploration assessment 1');
+    await expect(table).toContainText('Author 1');
+    await expect(table).toContainText('AR-2024-1');
+  });
+});
