@@ -23,6 +23,8 @@ export default defineConfig({
     {
       name: 'full-stack',
       testDir: './e2e/full-stack',
+      fullyParallel: false,
+      workers: process.env.CI ? 2 : 1,
       use: {
         ...devices['Desktop Chrome'],
       },
