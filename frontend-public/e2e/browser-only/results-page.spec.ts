@@ -11,6 +11,21 @@ const SEARCH_QUERY = {
   },
 };
 
+type SortSpecification = {
+  field: string;
+  direction: 'asc' | 'desc';
+};
+
+function getSortSpecifications(params: {
+  sort?: SortSpecification | SortSpecification[];
+}): SortSpecification[] {
+  if (!params.sort) {
+    return [];
+  }
+
+  return Array.isArray(params.sort) ? params.sort : [params.sort];
+}
+
 const publications = Array.from({ length: PUBLICATION_COUNT }, (_, index) => ({
   publication_guid: `00000000-0000-0000-0000-${String(index + 1).padStart(12, '0')}`,
   publication_key: String(index + 1),
@@ -20,7 +35,7 @@ const publications = Array.from({ length: PUBLICATION_COUNT }, (_, index) => ({
   issue_identification: `AR-${2024}-${index + 1}`,
   originator: `Author ${index + 1}`,
   series_name: 'Assessment Report',
-  publication_year: '2024',
+  publication_year: String(2000 + ((index * 7) % 25)),
   place_keyword_1: null,
   place_keyword_2: null,
   place_keyword_3: null,
@@ -49,6 +64,35 @@ function getUrlQuery(page: Page) {
   return query ? JSON.parse(query) : undefined;
 }
 
+// Sort the mock publications using the requested sort specifications.
+// This simulates the ordering that would be returned by the backend.
+function sortPublications(sort: SortSpecification[]) {
+  return [...publications].sort((left, right) => {
+    for (const specification of sort) {
+      const leftValue = String((left as Record<string, unknown>)[specification.field] ?? '');
+      const rightValue = String((right as Record<string, unknown>)[specification.field] ?? '');
+
+      let comparison: number;
+
+      if (specification.field === 'publication_year') {
+        comparison = Number(leftValue) - Number(rightValue);
+      } else {
+        comparison = leftValue < rightValue ? -1 : leftValue > rightValue ? 1 : 0;
+      }
+
+      if (specification.direction === 'desc') {
+        comparison *= -1;
+      }
+
+      if (comparison !== 0) {
+        return comparison;
+      }
+    }
+
+    return 0;
+  });
+}
+
 async function mockSearchApi(page: Page, total = PUBLICATION_COUNT) {
   await page.route('**/publications/search', async (route) => {
     const params = route.request().postDataJSON();
@@ -56,7 +100,10 @@ async function mockSearchApi(page: Page, total = PUBLICATION_COUNT) {
     const offset = params.offset ?? 0;
     const limit = params.limit ?? PAGE_SIZE;
 
-    const items = publications.slice(offset, Math.min(offset + limit, total));
+    const sort = getSortSpecifications(params);
+    const sortedPublications = sortPublications(sort);
+
+    const items = sortedPublications.slice(offset, Math.min(offset + limit, total));
 
     await route.fulfill({
       status: 200,
@@ -73,6 +120,25 @@ function waitForSearchRequest(page: Page) {
   return page.waitForRequest(
     (request) => request.url().includes('/publications/search') && request.method() === 'POST',
   );
+}
+
+// Wait for the initial search request and results to complete.
+async function loadResultsPage(page: Page, url = resultsUrl()) {
+  const requestPromise = waitForSearchRequest(page);
+
+  await page.goto(url);
+
+  await requestPromise;
+
+  await expect(page.locator('pubcat-publications-table-view')).toBeVisible();
+}
+
+// Extract the values from a particular table column.
+async function getColumnValues(page: Page, column: string): Promise<string[]> {
+  return page
+    .locator(`pubcat-publications-table-view td.mat-column-${column}`)
+    .allTextContents()
+    .then((values) => values.map((value) => value.trim()));
 }
 
 // Common setup: register the API mock.
@@ -311,5 +377,123 @@ test.describe('Search results page', () => {
     await expect(table).toContainText('Copper exploration assessment 1');
     await expect(table).toContainText('Author 1');
     await expect(table).toContainText('AR-2024-1');
+  });
+});
+
+test.describe('Publication sorting', () => {
+  test('sorts publications by title in ascending order', async ({ page }) => {
+    await loadResultsPage(page);
+
+    const titleHeader = page.getByRole('columnheader', {
+      name: /Title/i,
+    });
+
+    const requestPromise = waitForSearchRequest(page);
+
+    await titleHeader.click();
+
+    const request = await requestPromise;
+    const params = request.postDataJSON();
+    const sort = getSortSpecifications(params);
+
+    expect(sort[0]).toEqual({
+      field: 'title',
+      direction: 'asc',
+    });
+
+    // Verify that the displayed results match the expected sorted order.
+    const expectedTitles = publications.map((publication) => publication.title).sort();
+
+    await expect
+      .poll(() => getColumnValues(page, 'title'))
+      .toEqual(expectedTitles.slice(0, PAGE_SIZE));
+  });
+
+  test('sorts publications by publication year in descending order', async ({ page }) => {
+    await loadResultsPage(page);
+
+    const yearHeader = page.getByRole('columnheader', {
+      name: /Year/i,
+    });
+
+    const requestPromise = waitForSearchRequest(page);
+
+    // The Year column has start="desc", so its first click requests
+    // descending order.
+    await yearHeader.click();
+
+    const request = await requestPromise;
+    const params = request.postDataJSON();
+    const sort = getSortSpecifications(params);
+
+    expect(sort[0]).toEqual({
+      field: 'publication_year',
+      direction: 'desc',
+    });
+
+    const expectedYears = publications
+      .map((publication) => Number(publication.publication_year))
+      .sort((a, b) => b - a)
+      .slice(0, PAGE_SIZE)
+      .map(String);
+
+    await expect.poll(() => getColumnValues(page, 'publication_year')).toEqual(expectedYears);
+  });
+
+  test('maintains title ordering across paginated results', async ({ page }) => {
+    await loadResultsPage(page);
+
+    const titleHeader = page.getByRole('columnheader', {
+      name: /Title/i,
+    });
+
+    // First, request title ascending.
+    const sortRequestPromise = waitForSearchRequest(page);
+
+    await titleHeader.click();
+
+    const sortRequest = await sortRequestPromise;
+    const sortParams = sortRequest.postDataJSON();
+    const sort = getSortSpecifications(sortParams);
+
+    expect(sort[0]).toEqual({
+      field: 'title',
+      direction: 'asc',
+    });
+
+    const expectedTitles = publications.map((publication) => publication.title).sort();
+
+    const firstPageTitles = await getColumnValues(page, 'title');
+
+    await expect
+      .poll(() => getColumnValues(page, 'title'))
+      .toEqual(expectedTitles.slice(0, PAGE_SIZE));
+
+    // Now request the next page using the same sort.
+    const nextPageRequestPromise = waitForSearchRequest(page);
+
+    await page.locator('pubcat-paginator button').nth(1).click();
+
+    const nextPageRequest = await nextPageRequestPromise;
+    const nextPageParams = nextPageRequest.postDataJSON();
+    const nextPageSort = getSortSpecifications(nextPageParams);
+
+    expect(nextPageParams.offset).toBe(PAGE_SIZE);
+
+    expect(nextPageSort[0]).toEqual({
+      field: 'title',
+      direction: 'asc',
+    });
+
+    const secondPageTitles = await getColumnValues(page, 'title');
+
+    await expect
+      .poll(() => getColumnValues(page, 'title'))
+      .toEqual(expectedTitles.slice(PAGE_SIZE, PAGE_SIZE * 2));
+
+    // Verify that the two pages contain distinct publications.
+    const allTitles = [...firstPageTitles, ...secondPageTitles];
+
+    expect(new Set(allTitles).size).toBe(allTitles.length);
   });
 });
