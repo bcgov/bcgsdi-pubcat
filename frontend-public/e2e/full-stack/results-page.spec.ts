@@ -62,9 +62,12 @@ function isSorted(values: string[], direction: 'asc' | 'desc'): boolean {
     }
 
     const previous = values[index - 1];
+<<<<<<< Updated upstream
     const comparison = previous.localeCompare(value);
+=======
+>>>>>>> Stashed changes
 
-    return direction === 'asc' ? comparison <= 0 : comparison >= 0;
+    return direction === 'asc' ? previous <= value : previous >= value;
   });
 }
 
