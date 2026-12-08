@@ -23,6 +23,9 @@ export type Publication = {
   bcgs_link?: string | null;
   pdf_link?: string | null;
   zip_link?: string | null;
+  other_link_1?: string | null;
+  other_link_2?: string | null;
+  other_link_3?: string | null;
   thumbnail_link?: string | null;
   geometry?: Geometry | null;
 };
