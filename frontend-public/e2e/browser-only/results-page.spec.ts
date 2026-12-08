@@ -400,6 +400,13 @@ test.describe('Publication sorting', () => {
       field: 'title',
       direction: 'asc',
     });
+
+    // Verify that the displayed results match the expected sorted order.
+    const expectedTitles = publications.map((publication) => publication.title).sort();
+
+    await expect
+      .poll(() => getColumnValues(page, 'title'))
+      .toEqual(expectedTitles.slice(0, PAGE_SIZE));
   });
 
   test('sorts publications by publication year in descending order', async ({ page }) => {
@@ -423,9 +430,17 @@ test.describe('Publication sorting', () => {
       field: 'publication_year',
       direction: 'desc',
     });
+
+    const expectedYears = publications
+      .map((publication) => Number(publication.publication_year))
+      .sort((a, b) => b - a)
+      .slice(0, PAGE_SIZE)
+      .map(String);
+
+    await expect.poll(() => getColumnValues(page, 'publication_year')).toEqual(expectedYears);
   });
 
-  test('maintains title sorting when navigating between pages', async ({ page }) => {
+  test('maintains title ordering across paginated results', async ({ page }) => {
     await loadResultsPage(page);
 
     const titleHeader = page.getByRole('columnheader', {
@@ -446,6 +461,14 @@ test.describe('Publication sorting', () => {
       direction: 'asc',
     });
 
+    const expectedTitles = publications.map((publication) => publication.title).sort();
+
+    const firstPageTitles = await getColumnValues(page, 'title');
+
+    await expect
+      .poll(() => getColumnValues(page, 'title'))
+      .toEqual(expectedTitles.slice(0, PAGE_SIZE));
+
     // Now request the next page using the same sort.
     const nextPageRequestPromise = waitForSearchRequest(page);
 
@@ -461,5 +484,16 @@ test.describe('Publication sorting', () => {
       field: 'title',
       direction: 'asc',
     });
+
+    const secondPageTitles = await getColumnValues(page, 'title');
+
+    await expect
+      .poll(() => getColumnValues(page, 'title'))
+      .toEqual(expectedTitles.slice(PAGE_SIZE, PAGE_SIZE * 2));
+
+    // Verify that the two pages contain distinct publications.
+    const allTitles = [...firstPageTitles, ...secondPageTitles];
+
+    expect(new Set(allTitles).size).toBe(allTitles.length);
   });
 });
