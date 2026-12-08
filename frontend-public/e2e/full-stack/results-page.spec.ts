@@ -61,7 +61,8 @@ function isSorted(values: string[], direction: 'asc' | 'desc'): boolean {
       return true;
     }
 
-    const comparison = values[index - 1].localeCompare(value, undefined, { sensitivity: 'base' });
+    const previous = values[index - 1];
+    const comparison = previous.localeCompare(value);
 
     return direction === 'asc' ? comparison <= 0 : comparison >= 0;
   });
@@ -93,6 +94,9 @@ test.describe('Publication sorting', () => {
     const titles = await getColumnValues(page, 'title');
 
     expect(titles.length).toBeGreaterThan(0);
+
+    console.log('Titles returned:', titles);
+
     expect(isSorted(titles, 'asc')).toBe(true);
   });
 
@@ -156,6 +160,8 @@ test.describe('Publication sorting', () => {
     });
 
     const firstPageTitles = await getColumnValues(page, 'title');
+
+    console.log('First page titles:', firstPageTitles);
 
     expect(firstPageTitles.length).toBe(PAGE_SIZE);
     expect(isSorted(firstPageTitles, 'asc')).toBe(true);
