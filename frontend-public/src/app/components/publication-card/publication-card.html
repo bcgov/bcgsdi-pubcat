@@ -69,6 +69,19 @@
     </div>
   }
 
+  @if (otherLinks().length) {
+    <div class="col-span-12 sm:col-span-3 md:col-span-2 sm:min-h-8 font-bold">Links</div>
+    <div class="col-span-12 sm:col-span-9 md:col-span-10 flex gap-x-2 mb-2 sm:mb-0">
+      <ul [class.mb-2]="otherLinks().length">
+        @for (link of otherLinks(); track link; let i = $index) {
+          <li>
+            <a [href]="link" target="_blank">{{ link }}</a>
+          </li>
+        }
+      </ul>
+    </div>
+  }
+
   @if (publication()?.abstract) {
     <div class="col-span-12 sm:col-span-3 md:col-span-2 sm:min-h-8 font-bold">Abstract</div>
     <div class="col-span-12 sm:col-span-9 md:col-span-10 flex-inline gap-x-2 mb-2 sm:mb-0">
