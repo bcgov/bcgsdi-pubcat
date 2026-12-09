@@ -1,7 +1,7 @@
 import { expect, Page, test } from '@playwright/test';
 
-const PAGE_SIZE = 10;
-const PUBLICATION_COUNT = 25;
+const DEFAULT_PAGE_SIZE = 50;
+const PUBLICATION_COUNT = Math.round(DEFAULT_PAGE_SIZE * 2.5);
 
 const SEARCH_QUERY = {
   filter: {
@@ -57,6 +57,14 @@ function resultsUrl(query = SEARCH_QUERY, view = 'table') {
   return `/results?view=${view}&query=${encodeURIComponent(JSON.stringify(query))}`;
 }
 
+async function getPageSizeOptions(page: Page): Promise<number[]> {
+  const options = page.getByRole('option');
+
+  await expect(options.first()).toBeVisible();
+
+  return (await options.allInnerTexts()).map(Number);
+}
+
 function getUrlQuery(page: Page) {
   const url = new URL(page.url());
   const query = url.searchParams.get('query');
@@ -98,7 +106,7 @@ async function mockSearchApi(page: Page, total = PUBLICATION_COUNT) {
     const params = route.request().postDataJSON();
 
     const offset = params.offset ?? 0;
-    const limit = params.limit ?? PAGE_SIZE;
+    const limit = params.limit ?? DEFAULT_PAGE_SIZE;
 
     const sort = getSortSpecifications(params);
     const sortedPublications = sortPublications(sort);
@@ -199,7 +207,7 @@ test.describe('Search results page', () => {
 
     expect(params.filter).toEqual(SEARCH_QUERY.filter);
     expect(params.offset).toBe(0);
-    expect(params.limit).toBe(PAGE_SIZE);
+    expect(params.limit).toBe(DEFAULT_PAGE_SIZE);
   });
 
   test('navigates to the search page when modifying the search', async ({ page }) => {
@@ -261,7 +269,9 @@ test.describe('Search results page', () => {
   test('displays the initial pagination range', async ({ page }) => {
     await page.goto(resultsUrl());
 
-    await expect(page.locator('pubcat-paginator')).toContainText('1 – 10 of 25');
+    await expect(page.locator('pubcat-paginator')).toContainText(
+      `1 – ${DEFAULT_PAGE_SIZE} of ${PUBLICATION_COUNT}`,
+    );
   });
 
   test('navigates to the next page of results', async ({ page }) => {
@@ -274,17 +284,19 @@ test.describe('Search results page', () => {
     const request = await requestPromise;
     const params = request.postDataJSON();
 
-    expect(params.offset).toBe(PAGE_SIZE);
-    expect(params.limit).toBe(PAGE_SIZE);
+    expect(params.offset).toBe(DEFAULT_PAGE_SIZE);
+    expect(params.limit).toBe(DEFAULT_PAGE_SIZE);
 
-    await expect(page).toHaveURL(/offset.*10|%22offset%22%3A10/);
+    await expect(page).toHaveURL(
+      new RegExp(`offset.*${DEFAULT_PAGE_SIZE}|%22offset%22%3A${DEFAULT_PAGE_SIZE}`),
+    );
   });
 
   test('navigates to the previous page of results', async ({ page }) => {
     const query = {
       ...SEARCH_QUERY,
-      offset: PAGE_SIZE,
-      limit: PAGE_SIZE,
+      offset: DEFAULT_PAGE_SIZE,
+      limit: DEFAULT_PAGE_SIZE,
     };
 
     await page.goto(resultsUrl(query));
@@ -297,16 +309,37 @@ test.describe('Search results page', () => {
     const params = request.postDataJSON();
 
     expect(params.offset).toBe(0);
-    expect(params.limit).toBe(PAGE_SIZE);
+    expect(params.limit).toBe(DEFAULT_PAGE_SIZE);
   });
 
   test('changes the page size', async ({ page }) => {
     await page.goto(resultsUrl());
 
-    await page.locator('pubcat-paginator mat-select').click();
-    await page.getByRole('option', { name: '25' }).click();
+    const paginator = page.locator('pubcat-paginator');
+    const pageSizeSelect = paginator.locator('mat-select');
 
-    await expect(page.locator('pubcat-paginator')).toContainText('1 – 25 of 25');
+    // Ensure the dropdown is initially closed.
+    await expect(page.locator('.mat-mdc-select-panel')).not.toBeVisible();
+
+    const currentPageSize = Number(
+      await pageSizeSelect.locator('.mat-mdc-select-value').innerText(),
+    );
+
+    // Open dropdown and retrieve available options.
+    await pageSizeSelect.click();
+
+    const pageSizeOptions = await getPageSizeOptions(page);
+    const changedPageSize = pageSizeOptions.find((size) => size !== currentPageSize);
+
+    expect(changedPageSize).toBeDefined();
+
+    // Select a different page size.
+    await page.getByRole('option', { name: String(changedPageSize), exact: true }).click();
+
+    // Verify the paginator reflects the new page size.
+    const expectedLastItem = Math.min(changedPageSize!, PUBLICATION_COUNT);
+
+    await expect(paginator).toContainText(`1 – ${expectedLastItem} of ${PUBLICATION_COUNT}`);
   });
 
   test('preserves the search criteria when navigating between pages', async ({ page }) => {
@@ -320,7 +353,7 @@ test.describe('Search results page', () => {
     const params = request.postDataJSON();
 
     expect(params.filter).toEqual(SEARCH_QUERY.filter);
-    expect(params.offset).toBe(PAGE_SIZE);
+    expect(params.offset).toBe(DEFAULT_PAGE_SIZE);
   });
 
   test('returns to the search page when Back is clicked on the first page', async ({ page }) => {
@@ -336,8 +369,8 @@ test.describe('Search results page', () => {
   }) => {
     const query = {
       ...SEARCH_QUERY,
-      offset: PAGE_SIZE,
-      limit: PAGE_SIZE,
+      offset: DEFAULT_PAGE_SIZE,
+      limit: DEFAULT_PAGE_SIZE,
     };
 
     await page.goto(resultsUrl(query));
@@ -350,19 +383,19 @@ test.describe('Search results page', () => {
     const params = request.postDataJSON();
 
     expect(params.offset).toBe(0);
-    expect(params.limit).toBe(PAGE_SIZE);
+    expect(params.limit).toBe(DEFAULT_PAGE_SIZE);
   });
 
   test('displays This page is empty when a subsequent page has no results', async ({ page }) => {
     const query = {
       ...SEARCH_QUERY,
-      offset: PAGE_SIZE,
-      limit: PAGE_SIZE,
+      offset: DEFAULT_PAGE_SIZE,
+      limit: DEFAULT_PAGE_SIZE,
     };
 
     // There are 10 total results, so the page starting at offset 10 is empty.
     await page.unroute('**/publications/search');
-    await mockSearchApi(page, PAGE_SIZE);
+    await mockSearchApi(page, DEFAULT_PAGE_SIZE);
 
     await page.goto(resultsUrl(query));
 
@@ -406,7 +439,7 @@ test.describe('Publication sorting', () => {
 
     await expect
       .poll(() => getColumnValues(page, 'title'))
-      .toEqual(expectedTitles.slice(0, PAGE_SIZE));
+      .toEqual(expectedTitles.slice(0, DEFAULT_PAGE_SIZE));
   });
 
   test('sorts publications by publication year in descending order', async ({ page }) => {
@@ -434,7 +467,7 @@ test.describe('Publication sorting', () => {
     const expectedYears = publications
       .map((publication) => Number(publication.publication_year))
       .sort((a, b) => b - a)
-      .slice(0, PAGE_SIZE)
+      .slice(0, DEFAULT_PAGE_SIZE)
       .map(String);
 
     await expect.poll(() => getColumnValues(page, 'publication_year')).toEqual(expectedYears);
@@ -467,7 +500,7 @@ test.describe('Publication sorting', () => {
 
     await expect
       .poll(() => getColumnValues(page, 'title'))
-      .toEqual(expectedTitles.slice(0, PAGE_SIZE));
+      .toEqual(expectedTitles.slice(0, DEFAULT_PAGE_SIZE));
 
     // Now request the next page using the same sort.
     const nextPageRequestPromise = waitForSearchRequest(page);
@@ -478,7 +511,7 @@ test.describe('Publication sorting', () => {
     const nextPageParams = nextPageRequest.postDataJSON();
     const nextPageSort = getSortSpecifications(nextPageParams);
 
-    expect(nextPageParams.offset).toBe(PAGE_SIZE);
+    expect(nextPageParams.offset).toBe(DEFAULT_PAGE_SIZE);
 
     expect(nextPageSort[0]).toEqual({
       field: 'title',
@@ -489,7 +522,7 @@ test.describe('Publication sorting', () => {
 
     await expect
       .poll(() => getColumnValues(page, 'title'))
-      .toEqual(expectedTitles.slice(PAGE_SIZE, PAGE_SIZE * 2));
+      .toEqual(expectedTitles.slice(DEFAULT_PAGE_SIZE, DEFAULT_PAGE_SIZE * 2));
 
     // Verify that the two pages contain distinct publications.
     const allTitles = [...firstPageTitles, ...secondPageTitles];

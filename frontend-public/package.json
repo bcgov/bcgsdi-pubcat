@@ -1,6 +1,6 @@
 {
   "name": "frontend-public",
-  "version": "0.0.0",
+  "version": "0.0.8",
   "scripts": {
     "ng": "ng",
     "dev": "ng serve --proxy-config ./proxy.conf.json",
