@@ -78,12 +78,12 @@
         class="col-span-12 sm:col-span-6 md:col-span-4"
         [floatLabel]="'always'"
       >
-        <mat-label>Series</mat-label>
-        <mat-select formControlName="series" placeholder="Any">
+        <mat-label>Series category</mat-label>
+        <mat-select formControlName="seriesCategory" placeholder="Any">
           <mat-option [value]="null">-- Any --</mat-option>
-          @for (option of publicationSeriesOptions(); track option.code) {
-            <mat-option [value]="option.code">
-              {{ option.title }}
+          @for (seriesCategory of seriesCategories(); track seriesCategory.series_category_guid) {
+            <mat-option [value]="seriesCategory.title">
+              {{ seriesCategory.title }}
             </mat-option>
           }
         </mat-select>

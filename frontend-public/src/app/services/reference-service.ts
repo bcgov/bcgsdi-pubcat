@@ -3,7 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { catchError, Observable, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { ErrorHandler } from '../core/error-handler';
-import { Reference } from '../types/reference';
+import { SeriesCategory } from '../types/series';
 
 @Injectable({
   providedIn: 'root',
@@ -11,9 +11,9 @@ import { Reference } from '../types/reference';
 export class ReferenceService {
   private readonly http = inject(HttpClient);
 
-  public getPublicationSeries(): Observable<Reference[]> {
+  public getSeriesCategories(): Observable<SeriesCategory[]> {
     return this.http
-      .get<Reference[]>(`${environment.pubCatApi}/references/publication-series`)
+      .get<SeriesCategory[]>(`${environment.pubCatApi}/series-categories`)
       .pipe(catchError((err) => throwError(() => ErrorHandler.toApiError(err))));
   }
 }

@@ -25,7 +25,8 @@ export const publicationFilterableFieldSchema = z.enum([
   'author',
   'nts_map',
   'map_scale',
-  'series',
+  'series', //means title of series
+  'series_category', //means title of series_category
   'keyword',
   'issue_id',
   //special fields
@@ -49,7 +50,8 @@ export const publicationSortFieldSchema = z.enum([
   'abstract',
   'publication_year',
   'author',
-  'series',
+  'series', //means title of series
+  'series_category', //means title of series_category
   'issue_id',
   'create_timestamp',
   'update_timestamp',

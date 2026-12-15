@@ -169,21 +169,21 @@ test.describe('Search page', () => {
     await issueId.fill('P2026-02-09');
 
     // Select the first available Series option other than "-- Any --".
-    const series = page.getByRole('combobox', { name: 'Series' });
-    await series.click();
+    const seriesCategory = page.getByRole('combobox', { name: 'Series category' });
+    await seriesCategory.click();
 
-    const seriesOptions = page.getByRole('option').filter({
+    const seriesCategoryOptions = page.getByRole('option').filter({
       hasNotText: '-- Any --',
     });
 
     // Wait for the asynchronously loaded options.
-    await expect(seriesOptions.first()).toBeVisible();
+    await expect(seriesCategoryOptions.first()).toBeVisible();
 
-    const selectedSeriesLabel = (await seriesOptions.first().innerText()).trim();
-    await seriesOptions.first().click();
+    const selectedSeriesCategoryLabel = (await seriesCategoryOptions.first().innerText()).trim();
+    await seriesCategoryOptions.first().click();
 
     // Confirm the selected series is displayed.
-    await expect(series).toContainText(selectedSeriesLabel);
+    await expect(seriesCategory).toContainText(selectedSeriesCategoryLabel);
 
     // Submit the advanced search.
     await advancedSearchButton.click();
@@ -241,13 +241,13 @@ test.describe('Search page', () => {
       value: 'P2026-02-09',
     });
 
-    // Verify a Series filter was included in the query.
-    const seriesFilter = filters.find(
-      (filter) => (filter as { field: string }).field === 'series',
+    // Verify a series category filter was included in the query.
+    const seriesCategoryFilter = filters.find(
+      (filter) => (filter as { field: string }).field === 'series_category',
     ) as { field: string; operator: string; value: unknown } | undefined;
 
-    expect(seriesFilter).toBeDefined();
-    expect(seriesFilter?.operator).toBe('eq');
-    expect(seriesFilter?.value).toBeTruthy();
+    expect(seriesCategoryFilter).toBeDefined();
+    expect(seriesCategoryFilter?.operator).toBe('eq');
+    expect(seriesCategoryFilter?.value).toBeTruthy();
   });
 });

@@ -24,7 +24,7 @@ describe('ReferenceCacheService', () => {
   it('should be created', () => {
     expect(service).toBeTruthy();
 
-    const request = httpMock.expectOne('/api/references/publication-series');
+    const request = httpMock.expectOne('/api/series-categories');
 
     expect(request.request.method).toBe('GET');
 

@@ -21,7 +21,7 @@ import {
 const publicationRouter = express.Router({ mergeParams: true });
 
 const downloadLimiter = rateLimit({
-  windowMs: 10 * 60 * 1000, // 10 min
+  windowMs: 1 * 60 * 1000, // 1 min
   limit: 10,
   message: buildApiErrorBody(429, {
     userMessage: 'Rate limit exceeded.  Try again after one hour',

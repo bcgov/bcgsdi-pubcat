@@ -1,8 +1,11 @@
 // BASE_URL is the deployment root (e.g. https://host); the API is served under /api.
-const BASE_URL = (process.env.BASE_URL ?? "http://localhost:3001").replace(
+const BASE_URL = (process.env.BASE_URL ?? "http://localhost:4200").replace(
   /\/+$/,
   "",
 );
+
+export const XLSX_TYPE =
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 export async function search(body) {
   const response = await fetch(`${BASE_URL}/api/publications/search`, {
@@ -14,8 +17,6 @@ export async function search(body) {
   return { status: response.status, body: json };
 }
 
-export const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-
 export async function download(body, accept = XLSX_TYPE) {
   const response = await fetch(`${BASE_URL}/api/publications/download`, {
     method: "POST",
@@ -24,4 +25,12 @@ export async function download(body, accept = XLSX_TYPE) {
   });
   const bytes = Buffer.from(await response.arrayBuffer());
   return { status: response.status, headers: response.headers, bytes };
+}
+
+export async function getPublication(publicationGuid) {
+  const response = await fetch(
+    `${BASE_URL}/api/publications/${publicationGuid}`,
+  );
+  const json = await response.json().catch(() => null);
+  return { status: response.status, body: json };
 }

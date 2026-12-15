@@ -5,7 +5,7 @@ import { Geometry } from 'geojson';
 import { PassThrough, type Readable } from 'node:stream';
 import { PublicationAdapter } from '../adapters/publication-adapter.js';
 import { config } from '../core/config.js';
-import { Prisma, publication } from '../generated/prisma/client.js';
+import { Prisma } from '../generated/prisma/client.js';
 import { UserInputError } from '../types/error.js';
 import {
   ApiPublication,
@@ -19,17 +19,36 @@ import {
 import { SearchResponse } from '../types/search.js';
 import { SearchHelperService } from './search-helper-service.js';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type TransactionClient = any;
 
 export const SEARCH_FIELD_TYPES = {
   scale: 'number',
 };
 
-export interface ExportColumn<T> {
+// Export column definition
+type ExportColumn<T> = {
   header: string;
-  key: keyof T & string;
-}
+  value: (record: T) => ExcelJS.CellValue;
+};
+
+const includeSeries = {
+  series: {
+    select: {
+      series_guid: true,
+      title: true,
+      series_category: {
+        select: {
+          series_category_guid: true,
+          title: true,
+        },
+      },
+    },
+  },
+};
+
+type PublicationWithJoins = Prisma.publicationGetPayload<{
+  include: typeof includeSeries;
+}>;
 
 export const PublicationServicePrivate = {
   /* 
@@ -41,15 +60,25 @@ export const PublicationServicePrivate = {
     sort: PublicationSort = { field: 'title', direction: 'asc' },
     offset = 0,
     limit = 20,
-  ): Promise<publication[]> {
-    const where = SearchHelperService.searchFilterToWhere(
+  ): Promise<PublicationWithJoins[]> {
+    const filterWhere = SearchHelperService.searchFilterToWhere(
       filter,
       (clause: PublicationFilterClause) => PublicationServicePrivate.filterClauseToWhere(clause),
     );
 
+    const where = {
+      AND: [{ is_public: true }, filterWhere],
+    };
+
     const orderBy = PublicationServicePrivate.sortToOrderBy(sort);
 
-    const publicationsQuery = { where: where, orderBy: orderBy, skip: offset, take: limit };
+    const publicationsQuery = {
+      where,
+      orderBy,
+      skip: offset,
+      take: limit,
+      include: includeSeries,
+    };
 
     const publications = await prisma.publication.findMany(publicationsQuery);
 
@@ -68,6 +97,8 @@ export const PublicationServicePrivate = {
     }
   },
 
+  // Only include here columns in the primary query table (i.e. publication).
+  // Exclude columns joined from other tables.
   searchFieldToDbCol(field: PublicationFilterableField): string | undefined {
     const oneToOneMappings = {
       publication_guid: 'publication_guid',
@@ -78,7 +109,6 @@ export const PublicationServicePrivate = {
       author: 'originator',
       nts_map: 'nts_maps',
       map_scale: 'scale',
-      series: 'series_name',
       issue_id: 'issue_identification',
       create_timestamp: 'create_timestamp',
       update_timestamp: 'update_timestamp',
@@ -89,6 +119,8 @@ export const PublicationServicePrivate = {
     return undefined;
   },
 
+  // Only include here columns in the primary query table (i.e. publication).
+  // Exclude columns joined from other tables.
   sortFieldToDbCol(field: PublicationSortField): string | undefined {
     const oneToOneMappings = {
       publication_guid: 'publication_guid',
@@ -97,7 +129,6 @@ export const PublicationServicePrivate = {
       abstract: 'abstract',
       publication_year: 'publication_year',
       author: 'originator',
-      series: 'series_name',
       issue_id: 'issue_identification',
       create_timestamp: 'create_timestamp',
       update_timestamp: 'update_timestamp',
@@ -119,7 +150,7 @@ export const PublicationServicePrivate = {
     this.validateFieldSupportsOperators(field, operator);
 
     // Check the normal case: where the filter field maps
-    // to a single database column
+    // to a single database column *in the publication table*
     const dbCol = this.searchFieldToDbCol(field);
     if (dbCol) {
       // For filters applied to any db column that is numeric, coerce the values
@@ -133,35 +164,72 @@ export const PublicationServicePrivate = {
 
     // Special cases below...
 
+    if (field == 'series') {
+      return {
+        series: {
+          is: {
+            title: value,
+          },
+        },
+      };
+    }
+
+    if (field == 'series_category') {
+      return {
+        series: {
+          is: {
+            series_category: {
+              is: {
+                title: value,
+              },
+            },
+          },
+        },
+      };
+    }
+
     if (field == 'any') {
       if (operator != 'contains') {
         throw "unsupported operator for 'any'";
       }
+
       const anyFilterNodes: PublicationFilterClause[] = [
         { field: 'title', operator: 'contains', value: value },
         { field: 'abstract', operator: 'contains', value: value },
         { field: 'nts_map', operator: 'contains', value: value },
         { field: 'publication_year', operator: 'contains', value: value },
         { field: 'author', operator: 'contains', value: value },
-        { field: 'series', operator: 'contains', value: value },
         { field: 'issue_id', operator: 'contains', value: value },
         { field: 'keyword', operator: 'contains', value: value },
       ];
 
+      const anyWhereNodes = anyFilterNodes.map((n) => this.filterClauseToWhere(n));
+
+      // Also search the series category title.
+      anyWhereNodes.push({
+        series: {
+          is: {
+            series_category: {
+              is: {
+                title: SearchHelperService.operatorToPrisma('contains', value),
+              },
+            },
+          },
+        },
+      });
+
       if (!Number.isNaN(Number(value))) {
-        anyFilterNodes.push({
-          field: 'map_scale',
-          operator: 'eq',
-          value: value,
+        anyWhereNodes.push({
+          map_scale: SearchHelperService.operatorToPrisma('eq', value, 'number'),
         });
-        anyFilterNodes.push({
-          field: 'publication_key',
-          operator: 'eq',
-          value: value,
+
+        anyWhereNodes.push({
+          publication_key: SearchHelperService.operatorToPrisma('eq', value, 'number'),
         });
       }
+
       return {
-        OR: anyFilterNodes.map((n) => this.filterClauseToWhere(n)),
+        OR: anyWhereNodes,
       };
     }
 
@@ -199,13 +267,38 @@ export const PublicationServicePrivate = {
       if (!parsedSort.success) {
         throw new UserInputError('Unsupported sort');
       }
+
+      // Handle the standard case: where the sort field corresponds to a column in the
+      // primary table queried (i.e. publication)
       const sortField = this.sortFieldToDbCol(sort.field);
 
-      return sortField
-        ? {
-            [sortField]: sort.direction,
-          }
-        : undefined;
+      if (sortField) {
+        return {
+          [sortField]: sort.direction,
+        };
+      }
+
+      // Special cases: where the sort field corresponds to columns in tables joined
+      // to the primary table, but not in the primary table directly.
+
+      if (sort.field == 'series') {
+        return {
+          series: {
+            title: sort.direction,
+          },
+        };
+      }
+      if (sort.field == 'series_category') {
+        return {
+          series: {
+            series_category: {
+              title: sort.direction,
+            },
+          },
+        };
+      }
+
+      return undefined;
     }
   },
 
@@ -250,18 +343,27 @@ export const PublicationService = {
     offset = 0,
     limit = 20,
   ): Promise<SearchResponse<ApiPublication>> {
-    const where = SearchHelperService.searchFilterToWhere(
+    const filterWhere = SearchHelperService.searchFilterToWhere(
       filter,
       (clause: PublicationFilterClause) => PublicationServicePrivate.filterClauseToWhere(clause),
     );
 
+    const where = {
+      AND: [{ is_public: true }, filterWhere],
+    };
+
     const orderBy = PublicationServicePrivate.sortToOrderBy(sort);
 
-    const countQuery = { where: where, orderBy: orderBy };
+    const countQuery = {
+      where,
+    };
+
     const publicationsQuery = {
-      ...countQuery,
+      where,
+      orderBy,
       skip: offset,
       take: limit,
+      include: includeSeries,
     };
 
     const publications = await prisma.publication.findMany(publicationsQuery);
@@ -287,7 +389,9 @@ export const PublicationService = {
     const publication = await db.publication.findUnique({
       where: {
         publication_guid: publicationGuid,
+        is_public: true,
       },
+      include: includeSeries,
     });
 
     const apiPublication: ApiPublication | null = publication
@@ -312,42 +416,43 @@ export const PublicationService = {
     const BATCH_SIZE = 500;
 
     const publicationColumns = [
-      { header: 'Publication key', key: 'publication_key' },
-      { header: 'Series', key: 'series_name' },
-      { header: 'Issue', key: 'issue_identification' },
-      { header: 'Title', key: 'title' },
-      { header: 'Author', key: 'originator' },
-      { header: 'Publication year', key: 'publication_year' },
-      { header: 'Abstract', key: 'abstract' },
-      { header: 'Other', key: 'other_citation_details' },
-      { header: 'Web link', key: 'bcgs_link' },
-      { header: 'PDF link', key: 'pdf_link' },
-      { header: 'Zip link', key: 'zip_link' },
-      { header: 'Zip content link', key: 'zip_content_link' },
-      { header: 'Other link 1', key: 'other_link_1' },
-      { header: 'Other link 2', key: 'other_link_2' },
-      { header: 'Other link 3', key: 'other_link_3' },
-      { header: 'Thumbnail link', key: 'thumbnail_link' },
-      { header: 'Larger work citation', key: 'larger_work_citation' },
-      { header: 'Purpose', key: 'purpose' },
-      { header: 'Scale', key: 'scale' },
-      { header: 'West bounding coordinate	', key: 'west_bounding_coordinate' },
-      { header: 'East bounding coordinate	', key: 'east_bounding_coordinate' },
-      { header: 'North bounding coordinate	', key: 'north_bounding_coordinate' },
-      { header: 'South bounding coordinate	', key: 'south_bounding_coordinate' },
-      { header: 'Theme keyword 1', key: 'theme_keyword_1' },
-      { header: 'Theme keyword 2', key: 'theme_keyword_2' },
-      { header: 'Theme keyword 3', key: 'theme_keyword_3' },
-      { header: 'Theme keyword 4', key: 'theme_keyword_4' },
-      { header: 'Theme keyword 5', key: 'theme_keyword_5' },
-      { header: 'Place keyword 1', key: 'place_keyword_1' },
-      { header: 'Place keyword 2', key: 'place_keyword_2' },
-      { header: 'Place keyword 3', key: 'place_keyword_3' },
-      { header: 'Place keyword 4', key: 'place_keyword_4' },
-      { header: 'Place keyword 5', key: 'place_keyword_5' },
-      { header: 'Browse Graphic File Type', key: 'browse_graphic_file_type' },
-      { header: 'NTS Maps', key: 'nts_maps' },
-    ] satisfies ExportColumn<publication>[];
+      { header: 'Publication GUID', value: (p) => p.publication_guid },
+      { header: 'Series', value: (p) => p?.series?.title ?? '' },
+      { header: 'Series category', value: (p) => p?.series?.series_category?.title ?? '' },
+      { header: 'Issue', value: (p) => p.issue_identification },
+      { header: 'Title', value: (p) => p.title },
+      { header: 'Author', value: (p) => p.originator },
+      { header: 'Publication year', value: (p) => p.publication_year },
+      { header: 'Abstract', value: (p) => p.abstract },
+      { header: 'Other', value: (p) => p.other_citation_details },
+      { header: 'Web link', value: (p) => p.bcgs_link },
+      { header: 'PDF link', value: (p) => p.pdf_link },
+      { header: 'Zip link', value: (p) => p.zip_link },
+      { header: 'Zip content link', value: (p) => p.zip_content_link },
+      { header: 'Other link 1', value: (p) => p.other_link_1 },
+      { header: 'Other link 2', value: (p) => p.other_link_2 },
+      { header: 'Other link 3', value: (p) => p.other_link_3 },
+      { header: 'Thumbnail link', value: (p) => p.thumbnail_link },
+      { header: 'Larger work citation', value: (p) => p.larger_work_citation },
+      { header: 'Purpose', value: (p) => p.purpose },
+      { header: 'Scale', value: (p) => p.scale },
+      { header: 'West bounding coordinate', value: (p) => p.west_bounding_coordinate },
+      { header: 'East bounding coordinate', value: (p) => p.east_bounding_coordinate },
+      { header: 'North bounding coordinate', value: (p) => p.north_bounding_coordinate },
+      { header: 'South bounding coordinate', value: (p) => p.south_bounding_coordinate },
+      { header: 'Theme keyword 1', value: (p) => p.theme_keyword_1 },
+      { header: 'Theme keyword 2', value: (p) => p.theme_keyword_2 },
+      { header: 'Theme keyword 3', value: (p) => p.theme_keyword_3 },
+      { header: 'Theme keyword 4', value: (p) => p.theme_keyword_4 },
+      { header: 'Theme keyword 5', value: (p) => p.theme_keyword_5 },
+      { header: 'Place keyword 1', value: (p) => p.place_keyword_1 },
+      { header: 'Place keyword 2', value: (p) => p.place_keyword_2 },
+      { header: 'Place keyword 3', value: (p) => p.place_keyword_3 },
+      { header: 'Place keyword 4', value: (p) => p.place_keyword_4 },
+      { header: 'Place keyword 5', value: (p) => p.place_keyword_5 },
+      { header: 'Browse Graphic File Type', value: (p) => p.browse_graphic_file_type },
+      { header: 'NTS Maps', value: (p) => p.nts_maps },
+    ] satisfies ExportColumn<PublicationWithJoins>[];
 
     const output = new PassThrough();
 
@@ -359,8 +464,6 @@ export const PublicationService = {
       });
 
       const worksheet = workbook.addWorksheet('Publications');
-
-      worksheet.columns = publicationColumns.map(({ key }) => ({ key }));
 
       worksheet.addRow(publicationColumns.map(({ header }) => header)).commit();
 
@@ -375,7 +478,7 @@ export const PublicationService = {
         );
 
         for (const publication of publications) {
-          worksheet.addRow(publicationColumns.map(({ key }) => publication[key])).commit();
+          worksheet.addRow(publicationColumns.map(({ value }) => value(publication))).commit();
         }
 
         offset += publications.length;
