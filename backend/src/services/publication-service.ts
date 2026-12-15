@@ -61,16 +61,20 @@ export const PublicationServicePrivate = {
     offset = 0,
     limit = 20,
   ): Promise<PublicationWithJoins[]> {
-    const where = SearchHelperService.searchFilterToWhere(
+    const filterWhere = SearchHelperService.searchFilterToWhere(
       filter,
       (clause: PublicationFilterClause) => PublicationServicePrivate.filterClauseToWhere(clause),
     );
 
+    const where = {
+      AND: [{ is_public: true }, filterWhere],
+    };
+
     const orderBy = PublicationServicePrivate.sortToOrderBy(sort);
 
     const publicationsQuery = {
-      where: where,
-      orderBy: orderBy,
+      where,
+      orderBy,
       skip: offset,
       take: limit,
       include: includeSeries,
@@ -339,10 +343,14 @@ export const PublicationService = {
     offset = 0,
     limit = 20,
   ): Promise<SearchResponse<ApiPublication>> {
-    const where = SearchHelperService.searchFilterToWhere(
+    const filterWhere = SearchHelperService.searchFilterToWhere(
       filter,
       (clause: PublicationFilterClause) => PublicationServicePrivate.filterClauseToWhere(clause),
     );
+
+    const where = {
+      AND: [{ is_public: true }, filterWhere],
+    };
 
     const orderBy = PublicationServicePrivate.sortToOrderBy(sort);
 
@@ -357,8 +365,6 @@ export const PublicationService = {
       take: limit,
       include: includeSeries,
     };
-
-    console.log(JSON.stringify(publicationsQuery));
 
     const publications = await prisma.publication.findMany(publicationsQuery);
     const count = await prisma.publication.count(countQuery);
@@ -383,6 +389,7 @@ export const PublicationService = {
     const publication = await db.publication.findUnique({
       where: {
         publication_guid: publicationGuid,
+        is_public: true,
       },
       include: includeSeries,
     });
