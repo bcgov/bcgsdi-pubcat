@@ -11,7 +11,14 @@ const publication: Publication = {
   title: 'Copper exploration in the Example Creek area',
   issue_identification: 'AR 2024-01',
   originator: 'Jane Smith; John Doe',
-  series_category: 'Assessment Report',
+  series: {
+    series_guid: 'f97d-234a-d76a-2121-22fa',
+    title: 'Assessment Report',
+    series_category: {
+      series_category_guid: 'c988-98df-3372-b9c9',
+      title: 'Assessment Report',
+    },
+  },
   publication_year: '2024',
   abstract:
     'This is a sample publication abstract describing copper exploration in the Example Creek area.',
@@ -95,7 +102,7 @@ test.describe('Publication summary page', () => {
     await expect(page.getByText(publication.title!, { exact: true })).toBeVisible();
     await expect(page.getByText(publication.issue_identification!)).toBeVisible();
     await expect(page.getByText(publication.originator!)).toBeVisible();
-    await expect(page.getByText(publication.series!)).toBeVisible();
+    await expect(page.getByText(publication.series?.series_category?.title!)).toBeVisible();
     await expect(page.getByText(publication.publication_year!, { exact: true })).toBeVisible();
   });
 
@@ -193,8 +200,8 @@ test.describe('Publication card', () => {
     await expect(page.getByText('Author(s):')).toBeVisible();
     await expect(page.getByText(publication.originator!)).toBeVisible();
 
-    await expect(page.getByText('Series Name:')).toBeVisible();
-    await expect(page.getByText(publication.series!)).toBeVisible();
+    await expect(page.getByText('Series Category:')).toBeVisible();
+    await expect(page.getByText(publication?.series?.series_category?.title!)).toBeVisible();
 
     await expect(page.getByText('Publication Year:')).toBeVisible();
     await expect(page.getByText(publication.publication_year!, { exact: true })).toBeVisible();
@@ -208,7 +215,7 @@ test.describe('Publication card', () => {
 
     await expect(page.getByText('Issue ID:')).toHaveCount(0);
     await expect(page.getByText('Author(s):')).toHaveCount(0);
-    await expect(page.getByText('Series Name:')).toHaveCount(0);
+    await expect(page.getByText('Series Category:')).toHaveCount(0);
     await expect(page.getByText('Publication Year:')).toHaveCount(0);
   });
 

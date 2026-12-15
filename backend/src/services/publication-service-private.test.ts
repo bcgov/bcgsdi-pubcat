@@ -53,8 +53,6 @@ describe('PublicationServicePrivate', () => {
       ['author', 'originator'],
       ['nts_map', 'nts_maps'],
       ['map_scale', 'scale'],
-      ['series', 'series'],
-      ['series_category', 'series_category'],
       ['issue_id', 'issue_identification'],
       ['create_timestamp', 'create_timestamp'],
       ['update_timestamp', 'update_timestamp'],
@@ -81,7 +79,6 @@ describe('PublicationServicePrivate', () => {
       ['abstract', 'abstract'],
       ['publication_year', 'publication_year'],
       ['author', 'originator'],
-      ['series', 'series_name'],
       ['issue_id', 'issue_identification'],
       ['create_timestamp', 'create_timestamp'],
       ['update_timestamp', 'update_timestamp'],
@@ -213,7 +210,7 @@ describe('PublicationServicePrivate', () => {
       expect((result as any).OR).toHaveLength(10);
 
       expect((result as any).OR).toContainEqual({
-        scale: 2000000,
+        map_scale: 2000000,
       });
 
       expect((result as any).OR).toContainEqual({

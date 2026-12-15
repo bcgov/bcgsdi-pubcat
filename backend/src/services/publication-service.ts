@@ -19,7 +19,6 @@ import {
 import { SearchResponse } from '../types/search.js';
 import { SearchHelperService } from './search-helper-service.js';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type TransactionClient = any;
 
 export const SEARCH_FIELD_TYPES = {
@@ -32,18 +31,23 @@ type ExportColumn<T> = {
   value: (record: T) => ExcelJS.CellValue;
 };
 
+const includeSeries = {
+  series: {
+    select: {
+      series_guid: true,
+      title: true,
+      series_category: {
+        select: {
+          series_category_guid: true,
+          title: true,
+        },
+      },
+    },
+  },
+};
+
 type PublicationWithJoins = Prisma.publicationGetPayload<{
-  include: {
-    series: {
-      include: {
-        series_category: {
-          select: {
-            title: true;
-          };
-        };
-      };
-    };
-  };
+  include: typeof includeSeries;
 }>;
 
 export const PublicationServicePrivate = {
@@ -64,24 +68,12 @@ export const PublicationServicePrivate = {
 
     const orderBy = PublicationServicePrivate.sortToOrderBy(sort);
 
-    const include = {
-      series: {
-        include: {
-          series_category: {
-            select: {
-              title: true,
-            },
-          },
-        },
-      },
-    };
-
     const publicationsQuery = {
       where: where,
       orderBy: orderBy,
       skip: offset,
       take: limit,
-      include: include,
+      include: includeSeries,
     };
 
     const publications = await prisma.publication.findMany(publicationsQuery);
@@ -101,6 +93,8 @@ export const PublicationServicePrivate = {
     }
   },
 
+  // Only include here columns in the primary query table (i.e. publication).
+  // Exclude columns joined from other tables.
   searchFieldToDbCol(field: PublicationFilterableField): string | undefined {
     const oneToOneMappings = {
       publication_guid: 'publication_guid',
@@ -111,7 +105,6 @@ export const PublicationServicePrivate = {
       author: 'originator',
       nts_map: 'nts_maps',
       map_scale: 'scale',
-      series: 'series',
       issue_id: 'issue_identification',
       create_timestamp: 'create_timestamp',
       update_timestamp: 'update_timestamp',
@@ -122,6 +115,8 @@ export const PublicationServicePrivate = {
     return undefined;
   },
 
+  // Only include here columns in the primary query table (i.e. publication).
+  // Exclude columns joined from other tables.
   sortFieldToDbCol(field: PublicationSortField): string | undefined {
     const oneToOneMappings = {
       publication_guid: 'publication_guid',
@@ -130,7 +125,6 @@ export const PublicationServicePrivate = {
       abstract: 'abstract',
       publication_year: 'publication_year',
       author: 'originator',
-      series: 'series',
       issue_id: 'issue_identification',
       create_timestamp: 'create_timestamp',
       update_timestamp: 'update_timestamp',
@@ -152,7 +146,7 @@ export const PublicationServicePrivate = {
     this.validateFieldSupportsOperators(field, operator);
 
     // Check the normal case: where the filter field maps
-    // to a single database column
+    // to a single database column *in the publication table*
     const dbCol = this.searchFieldToDbCol(field);
     if (dbCol) {
       // For filters applied to any db column that is numeric, coerce the values
@@ -269,13 +263,38 @@ export const PublicationServicePrivate = {
       if (!parsedSort.success) {
         throw new UserInputError('Unsupported sort');
       }
+
+      // Handle the standard case: where the sort field corresponds to a column in the
+      // primary table queried (i.e. publication)
       const sortField = this.sortFieldToDbCol(sort.field);
 
-      return sortField
-        ? {
-            [sortField]: sort.direction,
-          }
-        : undefined;
+      if (sortField) {
+        return {
+          [sortField]: sort.direction,
+        };
+      }
+
+      // Special cases: where the sort field corresponds to columns in tables joined
+      // to the primary table, but not in the primary table directly.
+
+      if (sort.field == 'series') {
+        return {
+          series: {
+            title: sort.direction,
+          },
+        };
+      }
+      if (sort.field == 'series_category') {
+        return {
+          series: {
+            series_category: {
+              title: sort.direction,
+            },
+          },
+        };
+      }
+
+      return undefined;
     }
   },
 
@@ -327,19 +346,6 @@ export const PublicationService = {
 
     const orderBy = PublicationServicePrivate.sortToOrderBy(sort);
 
-    const include = {
-      series: {
-        include: {
-          series_category: {
-            select: {
-              series_category_guid: true,
-              title: true,
-            },
-          },
-        },
-      },
-    };
-
     const countQuery = {
       where,
     };
@@ -349,8 +355,10 @@ export const PublicationService = {
       orderBy,
       skip: offset,
       take: limit,
-      include,
+      include: includeSeries,
     };
+
+    console.log(JSON.stringify(publicationsQuery));
 
     const publications = await prisma.publication.findMany(publicationsQuery);
     const count = await prisma.publication.count(countQuery);
@@ -372,24 +380,11 @@ export const PublicationService = {
     // now we've added a call to getPublicationVersionGeometry(..., db)
     const db = tx ?? prisma;
 
-    const include = {
-      series: {
-        include: {
-          series_category: {
-            select: {
-              series_category_guid: true,
-              title: true,
-            },
-          },
-        },
-      },
-    };
-
     const publication = await db.publication.findUnique({
       where: {
         publication_guid: publicationGuid,
       },
-      include,
+      include: includeSeries,
     });
 
     const apiPublication: ApiPublication | null = publication

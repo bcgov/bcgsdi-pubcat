@@ -20,6 +20,5 @@ apiRouter.use(express.json());
 apiRouter.use('/health', healthRouter);
 apiRouter.use('/publications', publicationRouter);
 apiRouter.use('/series-categories', seriesCategoryRouter);
-//apiRouter.use('/references', referenceRouter);
 
 export { apiRouter };
