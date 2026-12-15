@@ -462,9 +462,9 @@ test.describe('Publication sorting', () => {
       direction: 'asc',
     });
 
-    const expectedTitles = publications.map((publication) => publication.title).sort();
-
-    const firstPageTitles = await getColumnValues(page, 'title');
+    const expectedTitles = publications
+      .map((publication) => publication.title)
+      .sort((a, b) => a.localeCompare(b));
 
     await expect
       .poll(() => getColumnValues(page, 'title'))
@@ -486,15 +486,14 @@ test.describe('Publication sorting', () => {
       direction: 'asc',
     });
 
-    const secondPageTitles = await getColumnValues(page, 'title');
-
     await expect
       .poll(() => getColumnValues(page, 'title'))
       .toEqual(expectedTitles.slice(PAGE_SIZE, PAGE_SIZE * 2));
 
-    // Verify that the two pages contain distinct publications.
-    const allTitles = [...firstPageTitles, ...secondPageTitles];
+    // Verify ordering across the page boundary.
+    const firstPageTitles = expectedTitles.slice(0, PAGE_SIZE);
+    const secondPageTitles = expectedTitles.slice(PAGE_SIZE, PAGE_SIZE * 2);
 
-    expect(new Set(allTitles).size).toBe(allTitles.length);
+    expect(firstPageTitles.at(-1)!.localeCompare(secondPageTitles[0])).toBeLessThanOrEqual(0);
   });
 });

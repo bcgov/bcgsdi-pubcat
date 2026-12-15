@@ -27,7 +27,7 @@ test.describe('Search page', () => {
       'Author',
       'Publication year',
       'Keyword',
-      'Series',
+      'Series category',
       'NTS map',
       'Map scale',
       'Issue ID',
@@ -77,7 +77,7 @@ test.describe('Search page', () => {
   });
 
   test('Series dropdown provides the Any option', async ({ page }) => {
-    await page.getByLabel('Series').click();
+    await page.getByLabel('Series category').click();
 
     const anyOption = page.getByRole('option', { name: '-- Any --' });
 
@@ -86,7 +86,7 @@ test.describe('Search page', () => {
   });
 
   test('Series dropdown is populated with multiple options', async ({ page }) => {
-    const series = page.getByLabel('Series');
+    const series = page.getByLabel('Series category');
 
     await series.click();
 
