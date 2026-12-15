@@ -52,7 +52,7 @@ export class Search implements OnInit {
   readonly publicationSearchStore = inject(PublicationSearchStore);
   private readonly referenceCacheService = inject(ReferenceCacheService);
 
-  readonly publicationSeriesOptions = this.referenceCacheService.publicationSeries;
+  readonly seriesCategories = this.referenceCacheService.seriesCategories;
 
   readonly form: FormGroup = this.fb.group({
     //basic search fields
@@ -65,7 +65,7 @@ export class Search implements OnInit {
     publicationYear: [null],
     ntsMap: [null],
     mapScale: [null],
-    series: [null],
+    seriesCategory: [null],
     publicationKey: [null],
     issueId: [null],
   });
@@ -147,8 +147,12 @@ export class Search implements OnInit {
         value: this.form.get('mapScale')?.value,
       });
     }
-    if (this.form.get('series')?.value) {
-      filter.push({ field: 'series', operator: 'eq', value: this.form.get('series')?.value });
+    if (this.form.get('seriesCategory')?.value) {
+      filter.push({
+        field: 'series_category',
+        operator: 'eq',
+        value: this.form.get('seriesCategory')?.value,
+      });
     }
     if (this.form.get('publicationKey')?.value) {
       filter.push({
@@ -306,8 +310,8 @@ export class Search implements OnInit {
         this.form.get('publicationYear')?.setValue(value);
       } else if (f.field == 'keyword') {
         this.form.get('keyword')?.setValue(value);
-      } else if (f.field == 'series') {
-        this.form.get('series')?.setValue(value);
+      } else if (f.field == 'series_category') {
+        this.form.get('seriesCategory')?.setValue(value);
       } else if (f.field == 'nts_map') {
         this.form.get('ntsMap')?.setValue(value);
       } else if (f.field == 'map_scale') {

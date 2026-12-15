@@ -140,7 +140,7 @@ export type PublicationFilterableField =
   | 'author'
   | 'nts_map'
   | 'map_scale'
-  | 'series'
+  | 'series_category' //means title of series_category
   | 'keyword'
   | 'issue_id'
   //special fields
@@ -157,7 +157,7 @@ export type PublicationSortField =
   | 'abstract'
   | 'publication_year'
   | 'author'
-  | 'series'
+  | 'series_category' //means title of series_category
   | 'issue_id';
 
 export type PublicationSort = SearchSort<PublicationSortField> | SearchSort<PublicationSortField>[];

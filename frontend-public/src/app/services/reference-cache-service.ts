@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { catchError, of } from 'rxjs';
 import { Reference } from '../types/reference';
+import { SeriesCategory } from '../types/series';
 import { ReferenceService } from './reference-service';
 
 /** Fallback observable used when an HTTP request for reference data fails. */
@@ -38,8 +39,8 @@ export class ReferenceCacheService {
   private readonly referenceService = inject(ReferenceService);
 
   /** A list of publication Series */
-  readonly publicationSeries = toSignal(
-    this.referenceService.getPublicationSeries().pipe(catchError(() => EMPTY_REFS)),
-    { initialValue: [] as Reference[] },
+  readonly seriesCategories = toSignal(
+    this.referenceService.getSeriesCategories().pipe(catchError(() => of([]))),
+    { initialValue: [] as SeriesCategory[] },
   );
 }

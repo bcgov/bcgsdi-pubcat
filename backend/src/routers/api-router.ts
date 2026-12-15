@@ -2,7 +2,7 @@ import express from 'express';
 import rateLimit from 'express-rate-limit';
 import { healthRouter } from './health-router.js';
 import { publicationRouter } from './publication-router.js';
-import { referenceRouter } from './reference-router.js';
+import { seriesCategoryRouter } from './series-category-router.js';
 
 const apiRouter = express.Router({ mergeParams: true });
 
@@ -19,6 +19,7 @@ apiRouter.use(express.json());
 // Child routers
 apiRouter.use('/health', healthRouter);
 apiRouter.use('/publications', publicationRouter);
-apiRouter.use('/references', referenceRouter);
+apiRouter.use('/series-categories', seriesCategoryRouter);
+//apiRouter.use('/references', referenceRouter);
 
 export { apiRouter };

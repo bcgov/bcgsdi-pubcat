@@ -1,7 +1,6 @@
 import express, { Request, Response } from 'express';
 import { sendErrorResponse } from '../core/error-handling.js';
 import { handleAsync } from '../core/express-middleware.js';
-import { ReferenceService } from '../services/reference-service.js';
 import { CodeTableEntry } from '../types/reference.js';
 
 /**
@@ -12,14 +11,7 @@ import { CodeTableEntry } from '../types/reference.js';
  * `{ code, title, description }`.
  *
  * Routes:
- *   GET /attachment-types
- *   GET /geometry-descriptors
- *   GET /keyword-types
- *   GET /peer-review-states
- *   GET /publication-types
- *   GET /submission-relationship-types
- *   GET /submission-states
- *   GET /submission-types
+ *   None currently
  */
 const referenceRouter = express.Router({ mergeParams: true });
 
@@ -47,9 +39,6 @@ function referenceHandler(serviceFn: () => Promise<CodeTableEntry[]>) {
 // Routes
 // ---------------------------------------------------------------------------
 
-referenceRouter.get(
-  '/publication-series',
-  referenceHandler(() => ReferenceService.getPublicationSeries()),
-);
+// TODO
 
 export { referenceRouter };

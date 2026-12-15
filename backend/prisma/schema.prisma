@@ -1,11 +1,12 @@
 generator client {
   provider        = "prisma-client"
   output          = "../src/generated/prisma"
-  previewFeatures = ["partialIndexes"]
+  previewFeatures = ["partialIndexes", "views"]
 }
 
 datasource db {
   provider = "postgresql"
+  schemas  = ["pubcat"]
 }
 
 model flyway_schema_history {
@@ -21,13 +22,13 @@ model flyway_schema_history {
   success        Boolean
 
   @@index([success], map: "flyway_schema_history_s_idx")
+  @@schema("pubcat")
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model publication {
   publication_guid                  String                   @id(map: "publication_guid_pk") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  publication_key                   Int
-  series_name                       String?
+  publication_key                   Int?
   issue_identification              String?
   edition                           String?
   originator                        String?
@@ -99,4 +100,128 @@ model publication {
   update_timestamp                  DateTime                 @default(now()) @db.Timestamptz(6)
   create_db_user                    String                   @default(dbgenerated("CURRENT_USER")) @db.VarChar(63)
   update_db_user                    String                   @default(dbgenerated("CURRENT_USER")) @db.VarChar(63)
+  series_guid                       String?                  @db.Uuid
+  is_public                         Boolean                  @default(true)
+  series                            series?                  @relation(fields: [series_guid], references: [series_guid], onDelete: NoAction, onUpdate: NoAction, map: "publication_series_fk")
+
+  @@schema("pubcat")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model publication_history {
+  publication_history_guid          String                   @id(map: "publication_history_pk") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  history_timestamp                 DateTime                 @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  history_db_user                   String                   @default(dbgenerated("SESSION_USER")) @db.VarChar(63)
+  history_operation                 String                   @db.VarChar(10)
+  publication_guid                  String                   @unique(map: "publication_history_initial_uidx", where: raw("((history_operation)::text = 'INITIAL'::text)")) @db.Uuid
+  publication_key                   Int?
+  issue_identification              String?
+  edition                           String?
+  originator                        String?
+  publication_year                  String?
+  title                             String?
+  geospatial_data_presentation_form String?
+  publication_place                 String?
+  publisher                         String?
+  other_citation_details            String?
+  bcgs_link                         String?
+  pdf_link                          String?
+  zip_link                          String?
+  zip_content_link                  String?
+  other_link_1                      String?
+  other_link_2                      String?
+  other_link_3                      String?
+  thumbnail_link                    String?
+  online_linkage_8                  String?
+  online_linkage_9                  String?
+  online_linkage_10                 String?
+  online_linkage_11                 String?
+  larger_work_citation              String?
+  citation_information              String?
+  abstract                          String?
+  purpose                           String?
+  supplemental_information          String?
+  date_range                        String?
+  beginning_date                    String?
+  ending_date                       String?
+  currentness_reference             String?
+  progress                          String?
+  maintenance_and_update_frequency  String?
+  bounding_coordinates              String?
+  west_bounding_coordinate          Float?
+  east_bounding_coordinate          Float?
+  north_bounding_coordinate         Float?
+  south_bounding_coordinate         Float?
+  theme_keyword_thesaurus           String?
+  theme_keyword_1                   String?
+  theme_keyword_2                   String?
+  theme_keyword_3                   String?
+  theme_keyword_4                   String?
+  theme_keyword_5                   String?
+  place_keyword_thesaurus           String?
+  place_keyword_1                   String?
+  place_keyword_2                   String?
+  place_keyword_3                   String?
+  place_keyword_4                   String?
+  place_keyword_5                   String?
+  use_constraints                   String?
+  browse_graphic_file_type          String?
+  geographic_coordinate_units       String?
+  map_projection_name               String?
+  grid_coordinate_system_name       String?
+  utm_zone_number                   String?
+  ellipsoid_name                    String?
+  horizontal_datum                  String?
+  altitude_distance_units           String?
+  distributor                       String?
+  distribution_liability            String?
+  non_digital_form                  String?
+  scale                             Int?
+  nts_maps                          String?
+  cost                              String?
+  stock_no                          String?
+  area                              Float?
+  geometry                          Unsupported("geometry")?
+  create_timestamp                  DateTime                 @db.Timestamptz(6)
+  update_timestamp                  DateTime                 @db.Timestamptz(6)
+  create_db_user                    String                   @db.VarChar(63)
+  update_db_user                    String                   @db.VarChar(63)
+  series_guid                       String?                  @db.Uuid
+  is_public                         Boolean                  @default(true)
+  series                            series?                  @relation(fields: [series_guid], references: [series_guid], onDelete: NoAction, onUpdate: NoAction, map: "publication_series_fk")
+
+  @@index([publication_guid, history_timestamp(sort: Desc)], map: "publication_history_guid_idx")
+  @@schema("pubcat")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model series {
+  series_guid            String                @id(map: "series_guid_pk") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  series_category_guid   String?               @db.Uuid
+  title                  String                @unique(map: "series_title_uk")
+  active_start_timestamp DateTime              @default(now()) @db.Timestamptz(6)
+  active_end_timestamp   DateTime?             @db.Timestamptz(6)
+  create_timestamp       DateTime              @default(now()) @db.Timestamptz(6)
+  update_timestamp       DateTime              @default(now()) @db.Timestamptz(6)
+  create_db_user         String                @default(dbgenerated("CURRENT_USER")) @db.VarChar(63)
+  update_db_user         String                @default(dbgenerated("CURRENT_USER")) @db.VarChar(63)
+  publication            publication[]
+  publication_history    publication_history[]
+  series_category        series_category?      @relation(fields: [series_category_guid], references: [series_category_guid], onDelete: NoAction, onUpdate: NoAction, map: "series_series_category_guid_fk")
+
+  @@schema("pubcat")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model series_category {
+  series_category_guid             String   @id(map: "series_category_guid_pk") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title                            String   @unique(map: "series_category_title_uk")
+  is_avail_as_public_search_filter Boolean
+  create_timestamp                 DateTime @default(now()) @db.Timestamptz(6)
+  update_timestamp                 DateTime @default(now()) @db.Timestamptz(6)
+  create_db_user                   String   @default(dbgenerated("CURRENT_USER")) @db.VarChar(63)
+  update_db_user                   String   @default(dbgenerated("CURRENT_USER")) @db.VarChar(63)
+  series                           series[]
+
+  @@schema("pubcat")
 }

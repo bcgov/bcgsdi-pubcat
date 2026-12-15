@@ -11,7 +11,7 @@ const publication: Publication = {
   title: 'Copper exploration in the Example Creek area',
   issue_identification: 'AR 2024-01',
   originator: 'Jane Smith; John Doe',
-  series_name: 'Assessment Report',
+  series_category: 'Assessment Report',
   publication_year: '2024',
   abstract:
     'This is a sample publication abstract describing copper exploration in the Example Creek area.',
@@ -95,7 +95,7 @@ test.describe('Publication summary page', () => {
     await expect(page.getByText(publication.title!, { exact: true })).toBeVisible();
     await expect(page.getByText(publication.issue_identification!)).toBeVisible();
     await expect(page.getByText(publication.originator!)).toBeVisible();
-    await expect(page.getByText(publication.series_name!)).toBeVisible();
+    await expect(page.getByText(publication.series!)).toBeVisible();
     await expect(page.getByText(publication.publication_year!, { exact: true })).toBeVisible();
   });
 
@@ -194,7 +194,7 @@ test.describe('Publication card', () => {
     await expect(page.getByText(publication.originator!)).toBeVisible();
 
     await expect(page.getByText('Series Name:')).toBeVisible();
-    await expect(page.getByText(publication.series_name!)).toBeVisible();
+    await expect(page.getByText(publication.series!)).toBeVisible();
 
     await expect(page.getByText('Publication Year:')).toBeVisible();
     await expect(page.getByText(publication.publication_year!, { exact: true })).toBeVisible();
