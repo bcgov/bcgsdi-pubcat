@@ -104,6 +104,7 @@ describe('PublicationService public visibility', () => {
       // Consume the stream so the asynchronous workbook generation completes.
       for await (const _chunk of stream) {
         // No content assertions needed here.
+        void _chunk;
       }
 
       expect(searchSpy).toHaveBeenCalledWith([], { field: 'title', direction: 'asc' }, 0, 500);

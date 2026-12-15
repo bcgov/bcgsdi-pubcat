@@ -1,12 +1,8 @@
 import { inject, Injectable } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { catchError, of } from 'rxjs';
-import { Reference } from '../types/reference';
 import { SeriesCategory } from '../types/series';
 import { ReferenceService } from './reference-service';
-
-/** Fallback observable used when an HTTP request for reference data fails. */
-const EMPTY_REFS = of([] as Reference[]);
 
 /**
  * Provides various reference data lists as Angular signals.
