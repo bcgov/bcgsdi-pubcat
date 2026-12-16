@@ -45,3 +45,4 @@ Thumbs.db
 
 # E2E test report
 playwright-report/
+test-results/
