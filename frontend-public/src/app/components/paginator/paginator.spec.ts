@@ -1,6 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { PageChangeEvent, Paginator } from './paginator';
+import {
+  DEFAULT_PAGE_SIZE,
+  DEFAULT_PAGE_SIZE_OPTIONS,
+  PageChangeEvent,
+  Paginator,
+} from './paginator';
 
 describe('Paginator', () => {
   let component: Paginator;
@@ -30,11 +35,11 @@ describe('Paginator', () => {
     });
 
     it('should use the default page size', () => {
-      expect(component.pageSize()).toBe(10);
+      expect(component.pageSize()).toBe(DEFAULT_PAGE_SIZE);
     });
 
     it('should use the default page size options', () => {
-      expect(component.pageSizeOptions()).toEqual([10, 25, 50]);
+      expect(component.pageSizeOptions()).toEqual(DEFAULT_PAGE_SIZE_OPTIONS);
     });
 
     it('should use the default item count', () => {
@@ -420,7 +425,7 @@ describe('Paginator', () => {
 
   describe('page size form control', () => {
     it('should initialize the form control from the pageSize input', () => {
-      expect(component.form.get('pageSize')?.value).toBe(10);
+      expect(component.form.get('pageSize')?.value).toBe(DEFAULT_PAGE_SIZE);
     });
 
     it('should synchronize the form control when pageSize changes', () => {

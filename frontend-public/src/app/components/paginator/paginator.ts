@@ -12,7 +12,8 @@ export interface PageChangeEvent {
   pageStartOffset: number;
 }
 
-export const DEFAULT_PAGE_SIZE_OPTIONS = [10, 25, 50];
+export const DEFAULT_PAGE_SIZE_OPTIONS = [50, 100, 300];
+export const DEFAULT_PAGE_SIZE = DEFAULT_PAGE_SIZE_OPTIONS[0];
 
 @Component({
   imports: [
@@ -31,7 +32,7 @@ export class Paginator {
   private readonly fb = inject(FormBuilder);
 
   readonly pageIndex = input(0);
-  readonly pageSize = input<number>(DEFAULT_PAGE_SIZE_OPTIONS[0]);
+  readonly pageSize = input<number>(DEFAULT_PAGE_SIZE);
   readonly pageSizeOptions = input<number[]>(DEFAULT_PAGE_SIZE_OPTIONS);
   readonly itemCount = input(0);
   readonly total = input<number | undefined>(undefined);

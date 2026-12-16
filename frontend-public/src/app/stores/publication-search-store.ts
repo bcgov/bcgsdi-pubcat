@@ -5,7 +5,7 @@ import { PublicationService } from '../services/publication-service';
 import { Publication } from '../types/publication';
 import { PublicationSearchParams, SearchResponse } from '../types/search';
 
-const DEFAULT_PAGE_SIZE = DEFAULT_PAGE_SIZE_OPTIONS.length ? DEFAULT_PAGE_SIZE_OPTIONS[0] : 10;
+const DEFAULT_PAGE_SIZE = DEFAULT_PAGE_SIZE_OPTIONS.length ? DEFAULT_PAGE_SIZE_OPTIONS[0] : 50;
 
 @Service()
 export class PublicationSearchStore {
