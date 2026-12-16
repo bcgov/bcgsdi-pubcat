@@ -245,9 +245,19 @@ def geometry_expression(
     if simplify_geom:
         # Simplification is 2D; Z is reset to 0 below.
         geom = shapely.force_2d(geom)
-        geom = shapely_transform(_TO_ALBERS.transform, geom)
-        geom = geom.simplify(simplify_tolerance, preserve_topology=True)
-        geom = shapely_transform(_FROM_ALBERS.transform, geom)
+
+        # Skip empty or invalid geometries.
+        if not geom.is_empty and shapely.is_valid(geom):
+            geom = shapely_transform(_TO_ALBERS.transform, geom)
+
+            # Ensure transformed coordinates are finite.
+            if shapely.is_valid(geom) and shapely.is_valid_input(geom):
+                geom = geom.simplify(
+                    simplify_tolerance,
+                    preserve_topology=True,
+                )
+
+            geom = shapely_transform(_FROM_ALBERS.transform, geom)
 
     geom = shapely.force_3d(geom, z=0.0)
     geom = shapely.set_srid(geom, 4326)
