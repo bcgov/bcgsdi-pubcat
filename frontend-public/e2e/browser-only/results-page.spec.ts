@@ -524,8 +524,8 @@ test.describe('Publication sorting', () => {
       .toEqual(expectedTitles.slice(DEFAULT_PAGE_SIZE, DEFAULT_PAGE_SIZE * 2));
 
     // Verify ordering across the page boundary.
-    const firstPageTitles = expectedTitles.slice(0, PAGE_SIZE);
-    const secondPageTitles = expectedTitles.slice(PAGE_SIZE, PAGE_SIZE * 2);
+    const firstPageTitles = expectedTitles.slice(0, DEFAULT_PAGE_SIZE);
+    const secondPageTitles = expectedTitles.slice(DEFAULT_PAGE_SIZE, DEFAULT_PAGE_SIZE * 2);
 
     expect(firstPageTitles.at(-1)!.localeCompare(secondPageTitles[0])).toBeLessThanOrEqual(0);
   });
