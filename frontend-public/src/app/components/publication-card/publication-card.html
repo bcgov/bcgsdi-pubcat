@@ -17,10 +17,10 @@
       {{ publication()?.originator }}
     </div>
   }
-  @if (showSeries() && publication()?.series_name) {
-    <div class="col-span-12 sm:col-span-3 md:col-span-2 sm:min-h-8 font-bold">Series Name:</div>
+  @if (showSeries() && publication()?.series?.series_category?.title) {
+    <div class="col-span-12 sm:col-span-3 md:col-span-2 sm:min-h-8 font-bold">Series Category:</div>
     <div class="col-span-12 sm:col-span-9 md:col-span-10 mb-2 sm:mb-0">
-      {{ publication()?.series_name }}
+      {{ publication()?.series?.series_category?.title }}
     </div>
   }
   @if (showYear() && publication()?.publication_year) {

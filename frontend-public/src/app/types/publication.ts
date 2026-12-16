@@ -1,4 +1,5 @@
 import { Geometry } from 'geojson';
+import { Series } from './series';
 
 export type Publication = {
   publication_guid?: string | undefined;
@@ -8,7 +9,7 @@ export type Publication = {
   abstract?: string;
   issue_identification?: string;
   originator?: string;
-  series_name?: string;
+  series?: Series;
   publication_year?: string;
   place_keyword_1?: string | null;
   place_keyword_2?: string | null;

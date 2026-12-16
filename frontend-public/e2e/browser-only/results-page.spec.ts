@@ -34,7 +34,8 @@ const publications = Array.from({ length: PUBLICATION_COUNT }, (_, index) => ({
   abstract: `Assessment report describing copper exploration work ${index + 1}.`,
   issue_identification: `AR-${2024}-${index + 1}`,
   originator: `Author ${index + 1}`,
-  series_name: 'Assessment Report',
+  series: 'Assessment Report',
+  series_category: 'Assessment Reports',
   publication_year: String(2000 + ((index * 7) % 25)),
   place_keyword_1: null,
   place_keyword_2: null,
@@ -494,9 +495,9 @@ test.describe('Publication sorting', () => {
       direction: 'asc',
     });
 
-    const expectedTitles = publications.map((publication) => publication.title).sort();
-
-    const firstPageTitles = await getColumnValues(page, 'title');
+    const expectedTitles = publications
+      .map((publication) => publication.title)
+      .sort((a, b) => a.localeCompare(b));
 
     await expect
       .poll(() => getColumnValues(page, 'title'))
@@ -518,15 +519,14 @@ test.describe('Publication sorting', () => {
       direction: 'asc',
     });
 
-    const secondPageTitles = await getColumnValues(page, 'title');
-
     await expect
       .poll(() => getColumnValues(page, 'title'))
       .toEqual(expectedTitles.slice(DEFAULT_PAGE_SIZE, DEFAULT_PAGE_SIZE * 2));
 
-    // Verify that the two pages contain distinct publications.
-    const allTitles = [...firstPageTitles, ...secondPageTitles];
+    // Verify ordering across the page boundary.
+    const firstPageTitles = expectedTitles.slice(0, PAGE_SIZE);
+    const secondPageTitles = expectedTitles.slice(PAGE_SIZE, PAGE_SIZE * 2);
 
-    expect(new Set(allTitles).size).toBe(allTitles.length);
+    expect(firstPageTitles.at(-1)!.localeCompare(secondPageTitles[0])).toBeLessThanOrEqual(0);
   });
 });

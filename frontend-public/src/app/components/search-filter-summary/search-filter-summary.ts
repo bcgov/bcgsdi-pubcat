@@ -53,7 +53,7 @@ export class SearchFilterSummary {
       publication_year: 'Year',
       abstract: 'Abstract',
       keyword: 'Keyword',
-      series: 'Series',
+      series_category: 'Series category',
       any: 'Any field',
     };
 
