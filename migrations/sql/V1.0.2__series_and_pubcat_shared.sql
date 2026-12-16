@@ -497,6 +497,13 @@ UPDATE pubcat.series s
         'Regional Geochemical Survey'
     );                          
 
+UPDATE pubcat.publication p
+  SET series_guid = s.series_guid
+  FROM pubcat.series s
+  WHERE TRIM(p.series_name) = TRIM(s.title)
+    AND p.series_name IS NOT NULL
+    AND p.series_guid IS NULL;
+
 -- ----------------------------------------------------------------------------
 -- Drops
 -- ----------------------------------------------------------------------------
